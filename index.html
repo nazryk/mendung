@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mendung &middot; Prakiraan Cerdas</title>
+<style>
+  :root{
+    --ink:#0b3b52; --ink-soft:#3c6378; --muted:#6f93a6;
+    --teal:#1e7a9c; --teal-deep:#15607d; --line:#e2ecf3;
+    --green:#2ea05a; --red:#d64545;
+    --card-light:#ffffff; --bg-light:#eaf3fa; --bg-profile:#eff1f4;
+    --row-line:#eef1f4; --chip:#eef1f4; --chip-ink:#23323b;
+    --frost:rgba(255,255,255,.34); --frost-line:rgba(255,255,255,.55);
+    --shadow:0 8px 22px rgba(20,60,90,.08);
+    --r-lg:22px; --r-md:16px; --r-sm:12px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  /* dark theme overrides (Mode Gelap) */
+  .phone.dark{
+    --ink:#e8eff4; --ink-soft:#adc2cf; --muted:#80949f;
+    --line:#24323c; --row-line:#222f38;
+    --card-light:#162430; --bg-light:#0e1922; --bg-profile:#0b141b;
+    --chip:#22323d; --chip-ink:#dbe7ee;
+    --shadow:0 8px 22px rgba(0,0,0,.35);
+    background:#0b141b;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{font-family:var(--font); background:#cdd6dd; color:var(--ink);
+    display:flex; align-items:center; justify-content:center; min-height:100vh; -webkit-font-smoothing:antialiased;}
+  input,button{font-family:inherit}
+  input:focus{outline:none}
+
+  .phone{position:relative; width:390px; max-width:100vw; height:844px; max-height:100vh;
+    overflow:hidden; background:#fff; box-shadow:0 30px 80px rgba(0,0,0,.28); transition:background .3s;}
+  .phone.dark{background:#0b141b}
+  @media (max-width:430px){ .phone{width:100vw; height:100vh; box-shadow:none} }
+
+  .nav-state{position:absolute; opacity:0; pointer-events:none;}
+  .screens{position:absolute; inset:0;}
+  .screen{position:absolute; inset:0; display:none; flex-direction:column; overflow-y:auto;
+    -webkit-overflow-scrolling:touch; padding-bottom:96px;}
+  .screen::-webkit-scrollbar{display:none}
+  #t-home:checked ~ .screens .s-home{display:flex}
+  #t-forecast:checked ~ .screens .s-forecast{display:flex}
+  #t-search:checked ~ .screens .s-search{display:flex}
+  #t-profile:checked ~ .screens .s-profile{display:flex}
+
+  .appbar{display:flex; align-items:center; justify-content:space-between; padding:54px 22px 14px;}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:700; font-size:19px; letter-spacing:.2px; color:var(--teal-deep);}
+  .brand .ic{width:22px; height:22px; color:var(--teal);}
+  .appbar .ic-btn{width:22px; height:22px; color:var(--teal-deep); background:none; border:none; cursor:pointer;}
+  .ic{display:inline-block; vertical-align:middle;}
+
+  /* SPLASH */
+  .splash{position:absolute; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(140% 90% at 18% 12%, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 42%), linear-gradient(165deg,#c4def0 0%,#aacbe8 48%,#9cc0e6 100%);
+    animation:splashOut .8s ease 2.6s forwards;}
+  @keyframes splashOut{ to{opacity:0; visibility:hidden;} }
+  .splash-mark{width:128px; height:128px; border-radius:50%; background:rgba(255,255,255,.45); border:1px solid rgba(255,255,255,.7);
+    box-shadow:0 18px 40px rgba(40,90,130,.18); display:flex; align-items:center; justify-content:center; backdrop-filter:blur(8px); margin-bottom:30px;}
+  .splash-mark .ic{width:62px; height:62px; color:var(--teal);}
+  .splash h1{font-size:30px; font-weight:800; color:var(--teal-deep); letter-spacing:.5px;}
+  .splash p{margin-top:8px; font-size:14.5px; color:var(--ink-soft);}
+  .dots{display:flex; gap:9px; margin:38px 0 16px;}
+  .dots span{width:8px; height:8px; border-radius:50%; background:var(--teal); opacity:.45; animation:blink 1.2s infinite;}
+  .dots span:nth-child(2){animation-delay:.2s} .dots span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,100%{opacity:.3} 50%{opacity:.95}}
+  .splash .loading{font-size:11px; letter-spacing:2.5px; color:#5f86a0; text-transform:uppercase;}
+  .splash .ver{position:absolute; bottom:42px; font-size:11px; letter-spacing:1.2px; color:#6f93ac;}
+
+  /* HOME */
+  .s-home{background:radial-gradient(120% 60% at 10% 0%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 45%), linear-gradient(180deg,#b6d7ec 0%,#7aa9d0 46%,#3e7aad 100%); color:#fff;}
+  .phone.dark .s-home{background:linear-gradient(180deg,#1c3a52 0%,#142b3e 50%,#0d1f2e 100%);}
+  .s-home .brand,.s-home .appbar .ic-btn{color:#0e4d6b;}
+  .phone.dark .s-home .brand,.phone.dark .s-home .appbar .ic-btn{color:#bfe0f0;}
+  .search-pill{margin:4px 22px 18px; height:44px; border-radius:14px; background:rgba(255,255,255,.4); border:1px solid rgba(255,255,255,.5);
+    display:flex; align-items:center; gap:9px; padding:0 16px; color:#2a5c77; font-size:14.5px; backdrop-filter:blur(6px); cursor:pointer;}
+  .search-pill:active{transform:scale(.99);}
+  .search-pill .ic{width:16px; height:16px; opacity:.8;}
+  .now{text-align:center; color:#fff; padding:6px 0 18px;}
+  .now .loc{display:inline-flex; align-items:center; gap:5px; font-size:14px; font-weight:500; opacity:.95;}
+  .now .loc .ic{width:13px; height:13px;}
+  .now .temp{font-size:96px; font-weight:200; line-height:.95; letter-spacing:-4px; margin:6px 0 0; text-shadow:0 2px 18px rgba(0,40,70,.18);}
+  .now .cond{font-size:21px; font-weight:500;}
+  .now .hilo{font-size:13.5px; opacity:.9; margin-top:4px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:4px 22px;}
+  .glass{background:var(--frost); border:1px solid var(--frost-line); border-radius:var(--r-md); padding:15px 16px; backdrop-filter:blur(10px); color:#0d4763;}
+  .phone.dark .glass{background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.14); color:#dcecf4;}
+  .glass .lbl{display:flex; align-items:center; gap:6px; font-size:11px; letter-spacing:.8px; text-transform:uppercase; color:#2c6383; font-weight:600;}
+  .phone.dark .glass .lbl{color:#9cc3d6;}
+  .glass .lbl .ic{width:13px; height:13px;}
+  .glass .big{font-size:26px; font-weight:700; margin-top:10px; color:#0b3b52;}
+  .phone.dark .glass .big{color:#eaf3f8;}
+  .glass .sub{font-size:11.5px; color:#3f6f8a; margin-top:2px;}
+  .uv-bar{height:5px; border-radius:3px; margin-top:9px; background:linear-gradient(90deg,#48c774,#ffd23f,#ff7849,#e0427d);}
+  .wind-card{margin:12px 22px 0; display:flex; align-items:center; justify-content:space-between;}
+  .wind-card .compass{width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center; color:var(--teal);}
+  .wind-card .compass .ic{width:20px; height:20px; transform:rotate(28deg);}
+  .panel{margin:14px 22px 0; background:var(--frost); border:1px solid var(--frost-line); border-radius:var(--r-lg); padding:16px; backdrop-filter:blur(10px); color:#0d4763;}
+  .phone.dark .panel{background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.14); color:#dcecf4;}
+  .panel-title{display:flex; align-items:center; gap:7px; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:#2c6383; font-weight:600; margin-bottom:14px;}
+  .phone.dark .panel-title{color:#9cc3d6;}
+  .panel-title .ic{width:13px; height:13px;}
+  .hours{display:flex; justify-content:space-between; text-align:center;}
+  .hour .h-time{font-size:12.5px; color:#3f6f8a;}
+  .hour .ic{width:24px; height:24px; margin:9px 0; color:var(--teal-deep);}
+  .hour .h-temp{font-size:15px; font-weight:600; color:#0b3b52;}
+  .phone.dark .s-home .hour .h-temp,.phone.dark .s-home .hour .h-time{color:#dcecf4;}
+  .aqi-pill{margin:14px 22px 0; background:rgba(255,255,255,.55); border-radius:30px; padding:13px 18px; display:flex; align-items:center; justify-content:space-between; color:#0b3b52; font-size:14px; font-weight:600; cursor:pointer;}
+  .aqi-pill:active{transform:scale(.99);}
+  .aqi-pill .dot{width:9px; height:9px; border-radius:50%; background:var(--green); margin-right:9px;}
+  .aqi-left{display:flex; align-items:center;}
+  .aqi-pill .chev{width:14px; height:14px; opacity:.6;}
+
+  /* LIGHT SCREENS */
+  .s-forecast,.s-search{background:var(--bg-light);}
+  .hero-light{text-align:center; padding:10px 0 22px;}
+  .hero-light .city{font-size:15px; color:var(--ink-soft); font-weight:500;}
+  .hero-light .temp{font-size:78px; font-weight:200; letter-spacing:-3px; color:var(--teal-deep); line-height:1; margin:4px 0 0;}
+  .phone.dark .hero-light .temp{color:#bfe0f0;}
+  .hero-light .cond{font-size:18px; font-weight:600; color:var(--ink);}
+  .hero-light .hilo{font-size:13px; color:var(--muted); margin-top:5px;}
+  .card{margin:0 18px 14px; background:var(--card-light); border-radius:var(--r-lg); box-shadow:var(--shadow); padding:16px;}
+  .card .panel-title{color:#5b7e91; margin-bottom:14px;} .card .panel-title .ic{color:var(--teal);}
+  .phone.dark .card .panel-title{color:#8fb0c1;}
+  .card .hour .ic{color:var(--teal);} .card .hour .h-temp{color:var(--ink);} .card .hour .h-time{color:var(--muted);}
+  .days .day{display:flex; align-items:center; gap:14px; padding:11px 0; border-bottom:1px solid var(--line);}
+  .days .day:last-child{border-bottom:0}
+  .days .d-name{width:58px; font-size:14.5px; font-weight:600; color:var(--ink);}
+  .days .d-ic{width:22px; height:22px; color:var(--teal);}
+  .days .d-lo{font-size:13.5px; color:var(--muted); width:34px; text-align:right;}
+  .days .d-range{flex:1; height:5px; border-radius:3px; background:#dce8f0; position:relative; overflow:hidden;}
+  .phone.dark .days .d-range{background:#26343d;}
+  .days .d-range i{position:absolute; top:0; bottom:0; border-radius:3px; background:linear-gradient(90deg,#5bb0e0,#ffb454);}
+  .days .d-hi{font-size:13.5px; font-weight:600; color:var(--ink); width:34px;}
+  .btn-more{width:calc(100% - 4px); margin-top:6px; background:#f1f7fb; color:var(--teal-deep); border:none; border-radius:12px; padding:12px; font-size:14px; font-weight:600; cursor:pointer;}
+  .phone.dark .btn-more{background:#1e2f3a; color:#bfe0f0;}
+  .btn-more:active{transform:scale(.99);}
+  .metrics{display:grid; grid-template-columns:1fr 1fr; gap:13px; padding:0 18px;}
+  .metric{background:var(--card-light); border-radius:var(--r-md); box-shadow:var(--shadow); padding:15px 16px;}
+  .metric .lbl{display:flex; align-items:center; gap:6px; font-size:10.5px; letter-spacing:.8px; text-transform:uppercase; color:#7a98a8; font-weight:600;}
+  .metric .lbl .ic{width:13px; height:13px; color:var(--teal);}
+  .metric .big{font-size:23px; font-weight:700; color:var(--ink); margin-top:9px;}
+  .metric .sub{font-size:11px; color:var(--muted); margin-top:2px;}
+  .metric .sun-row{display:flex; justify-content:space-between; font-size:13px; color:var(--ink); margin-top:9px;}
+  .metric .sun-row b{font-weight:600}
+  .metric .uv-bar{margin-top:10px;}
+  .aqi-pill.light{margin:14px 18px 4px; background:var(--card-light); box-shadow:var(--shadow); color:var(--ink);}
+
+  /* SEARCH */
+  .search-field{margin:6px 22px 22px; height:48px; border-radius:14px; background:var(--card-light); border:1px solid #d7e4ee;
+    display:flex; align-items:center; padding:0 18px; box-shadow:0 4px 14px rgba(20,60,90,.05);}
+  .phone.dark .search-field{border-color:#283a45;}
+  .search-field .ic{width:18px; height:18px; color:var(--muted); margin-right:12px; flex:0 0 18px;}
+  .search-field input{border:none; background:none; flex:1; font-size:15.5px; color:var(--ink); font-weight:500;}
+  .search-field input::placeholder{color:var(--muted); font-weight:400;}
+  .sec-label{font-size:11px; letter-spacing:1px; text-transform:uppercase; color:#8aa4b3; font-weight:600; margin:0 22px 10px;}
+  .result{margin:0 18px 10px; padding:14px 16px; background:var(--card-light); border-radius:var(--r-md); box-shadow:var(--shadow); display:flex; align-items:center; gap:12px; cursor:pointer;}
+  .result:active{transform:scale(.99);}
+  .result .ic{width:18px; height:18px; color:var(--teal); flex:0 0 18px;}
+  .result .r-main{flex:1;}
+  .result .r-name{font-size:16px; font-weight:600; color:var(--ink);}
+  .result .r-sub{font-size:12.5px; color:var(--muted); margin-top:1px;}
+  .result .r-temp{font-size:20px; font-weight:600; color:var(--ink); text-align:right;}
+  .result .r-cond{font-size:11.5px; color:var(--muted); text-align:right;}
+  .empty{margin:10px 22px; font-size:13.5px; color:var(--muted); text-align:center;}
+  .recent-big{margin:0 18px 14px; border-radius:var(--r-lg); overflow:hidden; position:relative; height:120px; box-shadow:var(--shadow);
+    background:linear-gradient(120deg,#8fb6cf,#c6d6dd); display:flex; align-items:center; justify-content:space-between; padding:18px 20px; cursor:pointer;}
+  .recent-big::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(255,255,255,.35),rgba(255,255,255,0));}
+  .recent-big .rb-info{position:relative; z-index:1; color:#143b50;}
+  .recent-big .rb-city{font-size:18px; font-weight:700;}
+  .recent-big .rb-cond{font-size:12.5px; opacity:.85; margin-top:2px;}
+  .recent-big .rb-temp{position:relative; z-index:1; font-size:50px; font-weight:200; color:#fff; letter-spacing:-2px;}
+  .recent-row{display:grid; grid-template-columns:1fr 1fr; gap:13px; padding:0 18px;}
+  .recent-card{background:var(--card-light); border-radius:var(--r-md); box-shadow:var(--shadow); padding:15px 16px; cursor:pointer;}
+  .recent-card:active{transform:scale(.99);}
+  .recent-card .rc-top{display:flex; align-items:center; justify-content:space-between;}
+  .recent-card .ic{width:20px; height:20px; color:var(--teal);}
+  .recent-card .rc-temp{font-size:20px; font-weight:600; color:var(--ink);}
+  .recent-card .rc-city{font-size:15px; font-weight:600; color:var(--ink); margin-top:10px;}
+  .recent-card .rc-cond{font-size:11.5px; color:var(--muted); margin-top:1px;}
+
+  /* PROFILE */
+  .s-profile{background:var(--bg-profile);}
+  .s-profile .brand,.s-profile .appbar .ic-btn{color:var(--teal-deep);}
+  .prof-head{text-align:center; padding:14px 0 26px;}
+  .avatar{width:96px; height:96px; border-radius:50%; margin:0 auto 14px; background:var(--card-light); border:3px solid var(--line); position:relative;}
+  .avatar::before{content:""; position:absolute; right:6px; top:50%; width:10px; height:10px; border-radius:50%; background:var(--teal); transform:translateY(-50%);}
+  .prof-head .name{font-size:22px; font-weight:700; color:var(--ink);}
+  .prof-head .sub{font-size:13.5px; color:var(--muted); margin-top:3px;}
+  .group-label{font-size:11px; letter-spacing:1px; text-transform:uppercase; color:#93a3ad; font-weight:600; margin:8px 22px 9px;}
+  .group{margin:0 18px 22px; background:var(--card-light); border-radius:var(--r-md); box-shadow:0 4px 16px rgba(20,40,60,.05); overflow:hidden;}
+  .row{display:flex; align-items:center; gap:13px; padding:14px 16px; border-bottom:1px solid var(--row-line);}
+  .row.tap{cursor:pointer;} .row.tap:active{background:rgba(0,0,0,.03);}
+  .row:last-child{border-bottom:0}
+  .row .r-ic{width:32px; height:32px; border-radius:9px; flex:0 0 32px; display:flex; align-items:center; justify-content:center; background:#eaf4f9; color:var(--teal);}
+  .phone.dark .row .r-ic{background:#1c2e38;}
+  .row .r-ic .ic{width:17px; height:17px;}
+  .row .r-txt{flex:1;}
+  .row .r-title{font-size:15px; font-weight:500; color:var(--ink);}
+  .row .r-sub{font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .row .chev{width:15px; height:15px; color:#b7c4cd;}
+  .row.danger .r-ic{background:#fcebeb; color:var(--red);}
+  .row.danger .r-title{color:var(--red);}
+  .phone.dark .row.danger .r-ic{background:#3a1f1f;}
+  .seg{display:flex; background:var(--chip); border-radius:9px; padding:3px;}
+  .seg span{font-size:13px; font-weight:600; padding:4px 13px; border-radius:7px; color:var(--muted); cursor:pointer;}
+  .seg span.on{background:var(--card-light); color:var(--teal-deep); box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .phone.dark .seg span.on{color:#bfe0f0;}
+  .toggle{width:42px; height:25px; border-radius:14px; background:#d4dbe1; position:relative; cursor:pointer; transition:background .2s; flex:0 0 42px;}
+  .toggle::after{content:""; position:absolute; top:2.5px; left:2.5px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.2); transition:left .2s;}
+  .toggle.on{background:var(--teal);}
+  .toggle.on::after{left:19.5px;}
+  .prof-foot{text-align:center; color:#9aabb4; font-size:11.5px; line-height:1.7; padding:0 0 14px;}
+
+  /* TAB BAR */
+  .tabbar{position:absolute; left:0; right:0; bottom:0; z-index:40; height:82px; display:flex; align-items:flex-start; justify-content:space-around; padding-top:11px;
+    background:rgba(255,255,255,.92); border-top:1px solid rgba(0,0,0,.05); backdrop-filter:blur(14px);}
+  .phone.dark .tabbar{background:rgba(14,25,34,.92); border-top-color:rgba(255,255,255,.06);}
+  .tabbar label{display:flex; flex-direction:column; align-items:center; gap:5px; color:#9aabb4; cursor:pointer;}
+  .tabbar label .ic{width:23px; height:23px;}
+  .tabbar label span{font-size:10.5px; font-weight:500;}
+  #t-home:checked ~ .tabbar label[for="t-home"],
+  #t-forecast:checked ~ .tabbar label[for="t-forecast"],
+  #t-search:checked ~ .tabbar label[for="t-search"],
+  #t-profile:checked ~ .tabbar label[for="t-profile"]{color:var(--teal-deep); font-weight:600;}
+  .phone.dark #t-home:checked ~ .tabbar label[for="t-home"],
+  .phone.dark #t-forecast:checked ~ .tabbar label[for="t-forecast"],
+  .phone.dark #t-search:checked ~ .tabbar label[for="t-search"],
+  .phone.dark #t-profile:checked ~ .tabbar label[for="t-profile"]{color:#bfe0f0;}
+
+  /* BOTTOM SHEET */
+  .sheet-overlay{position:absolute; inset:0; z-index:60; background:rgba(8,22,32,.45); opacity:0; pointer-events:none; transition:opacity .25s; display:flex; align-items:flex-end;}
+  .sheet-overlay.open{opacity:1; pointer-events:auto;}
+  .sheet{width:100%; background:var(--card-light); border-radius:24px 24px 0 0; padding:8px 20px 30px; transform:translateY(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1); max-height:84%; overflow-y:auto;}
+  .sheet-overlay.open .sheet{transform:translateY(0);}
+  .sheet-grab{width:38px; height:4px; border-radius:2px; background:#cdd6dd; margin:6px auto 14px;}
+  .phone.dark .sheet-grab{background:#3a4a55;}
+  .sheet-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;}
+  .sheet-title{font-size:18px; font-weight:700; color:var(--ink);}
+  .sheet-close{background:var(--chip); border:none; width:30px; height:30px; border-radius:50%; color:var(--muted); font-size:14px; cursor:pointer; line-height:1;}
+  .opt-list{display:flex; flex-direction:column;}
+  .opt{display:flex; align-items:center; justify-content:space-between; padding:14px 4px; border:none; background:none; width:100%; font-size:15px; color:var(--ink); cursor:pointer; border-bottom:1px solid var(--row-line); font-family:inherit; text-align:left;}
+  .opt:last-child{border-bottom:0;}
+  .opt.static{cursor:default;}
+  .opt-check{width:18px; height:18px; border-radius:50%; border:2px solid #cdd6dd; flex:0 0 18px;}
+  .opt-check.on{border-color:var(--teal); background:var(--teal); box-shadow:inset 0 0 0 3px var(--card-light);}
+  .toggle.mini{transform:scale(.82); flex:0 0 42px;}
+  .field{display:block; margin-bottom:14px;}
+  .field span{display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; font-weight:500;}
+  .field input{width:100%; height:46px; border-radius:12px; border:1px solid var(--line); background:var(--bg-light); padding:0 14px; font-size:15px; color:var(--ink); font-family:inherit;}
+  .field-msg{font-size:13px; margin:-4px 0 12px; min-height:16px;}
+  .field-msg.err{color:var(--red);} .field-msg.ok{color:var(--green);}
+  .btn-primary{width:100%; height:48px; border:none; border-radius:13px; background:var(--teal); color:#fff; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;}
+  .btn-primary:active{transform:scale(.99);}
+  .btn-danger{width:100%; height:48px; border:none; border-radius:13px; background:#fcebeb; color:var(--red); font-size:15px; font-weight:600; cursor:pointer; margin-bottom:10px; font-family:inherit;}
+  .phone.dark .btn-danger{background:#3a1f1f;}
+  .btn-ghost{width:100%; height:48px; border:none; border-radius:13px; background:var(--chip); color:var(--ink); font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;}
+  .sheet-msg{font-size:14.5px; color:var(--ink-soft); text-align:center; margin:4px 0 20px; line-height:1.5;}
+
+  @media (prefers-reduced-motion:reduce){
+    .splash{animation:splashOut .01s ease 1.6s forwards;}
+    .dots span{animation:none;}
+    *{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18a4 4 0 0 0 .3-8A6 6 0 0 0 6 9.5 4.5 4.5 0 0 0 6.5 18Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7S5.5 9.5 5.5 14a6.5 6.5 0 0 0 13 0c0-4.5-6.5-11.3-6.5-11.3Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></symbol>
+  <symbol id="i-suncloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5V3M3.4 3.4l1 1M1.5 8H3M16 19a3 3 0 0 0 0-6H7.5A3.5 3.5 0 0 0 7.5 19Z" transform="translate(0 -1)"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 14a4 4 0 0 0 .3-8A6 6 0 0 0 5 7.5 4.5 4.5 0 0 0 5.5 14Z"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 12h7"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-thermo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4M21 12a9 9 0 1 0-18 0"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-sunrise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M5.2 9.2l1.4 1.4M2 16h2M20 16h2M17.4 10.6l1.4-1.4M2 20h20M8 16a4 4 0 0 1 8 0"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V10M12 21V4M19 21v-7"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+</svg>
+
+<div class="phone" id="phone">
+
+  <div class="splash">
+    <div class="splash-mark"><svg class="ic"><use href="#i-cloud"/></svg></div>
+    <h1>Mendung</h1>
+    <p>Mendung tak selalu Hujan.</p>
+    <div class="dots"><span></span><span></span><span></span></div>
+    <div class="loading">Menyiapkan data cuaca&hellip;</div>
+    <div class="ver">v1.0.4 &middot; Prakiraan Cerdas</div>
+  </div>
+
+  <input class="nav-state" type="radio" name="tab" id="t-home" checked>
+  <input class="nav-state" type="radio" name="tab" id="t-forecast">
+  <input class="nav-state" type="radio" name="tab" id="t-search">
+  <input class="nav-state" type="radio" name="tab" id="t-profile">
+
+  <div class="screens">
+
+    <!-- BERANDA -->
+    <section class="screen s-home">
+      <div class="appbar"><div class="brand"><svg class="ic"><use href="#i-cloud"/></svg> Mendung</div><button class="ic-btn"><svg class="ic"><use href="#i-bell"/></svg></button></div>
+      <label class="search-pill" for="t-search"><svg class="ic"><use href="#i-search"/></svg> Cari kota&hellip;</label>
+      <div class="now">
+        <div class="loc"><svg class="ic"><use href="#i-pin"/></svg> <span id="homeCity">Jakarta, Indonesia</span></div>
+        <div class="temp" data-c="28">28&deg;</div>
+        <div class="cond" id="homeCond">Cerah Berawan</div>
+        <div class="hilo">T: <span data-c="30">30&deg;</span> &nbsp; R: <span data-c="24">24&deg;</span></div>
+      </div>
+      <div class="grid2">
+        <div class="glass"><div class="lbl"><svg class="ic"><use href="#i-drop"/></svg> Kelembapan</div><div class="big">64%</div><div class="sub">Titik embun <span data-c="21">21&deg;</span></div></div>
+        <div class="glass"><div class="lbl"><svg class="ic"><use href="#i-sun"/></svg> Indeks UV</div><div class="big">Tinggi</div><div class="uv-bar"></div></div>
+      </div>
+      <div class="glass wind-card">
+        <div><div class="lbl"><svg class="ic"><use href="#i-wind"/></svg> Angin</div><div class="big" style="margin-top:8px">12 km/j</div></div>
+        <div class="compass"><svg class="ic"><use href="#i-nav"/></svg></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><svg class="ic"><use href="#i-clock"/></svg> Prakiraan Per Jam</div>
+        <div class="hours">
+          <div class="hour"><div class="h-time">Sekarang</div><svg class="ic"><use href="#i-sun"/></svg><div class="h-temp" data-c="28">28&deg;</div></div>
+          <div class="hour"><div class="h-time">14:00</div><svg class="ic"><use href="#i-suncloud"/></svg><div class="h-temp" data-c="30">30&deg;</div></div>
+          <div class="hour"><div class="h-time">15:00</div><svg class="ic"><use href="#i-suncloud"/></svg><div class="h-temp" data-c="29">29&deg;</div></div>
+          <div class="hour"><div class="h-time">16:00</div><svg class="ic"><use href="#i-rain"/></svg><div class="h-temp" data-c="27">27&deg;</div></div>
+        </div>
+      </div>
+      <div class="aqi-pill"><div class="aqi-left"><span class="dot"></span> Kualitas Udara: Baik (24 AQI)</div><svg class="chev"><use href="#i-chev"/></svg></div>
+    </section>
+
+    <!-- PRAKIRAAN -->
+    <section class="screen s-forecast">
+      <div class="appbar"><div class="brand"><svg class="ic"><use href="#i-cloud"/></svg> Mendung</div><button class="ic-btn"><svg class="ic"><use href="#i-bell"/></svg></button></div>
+      <div class="hero-light">
+        <div class="city">Jakarta Pusat</div>
+        <div class="temp" data-c="28">28&deg;</div>
+        <div class="cond">Berawan Tebal</div>
+        <div class="hilo">Tertinggi: <span data-c="31">31&deg;</span> &nbsp; Terendah: <span data-c="24">24&deg;</span></div>
+      </div>
+      <div class="card">
+        <div class="panel-title"><svg class="ic"><use href="#i-clock"/></svg> Prakiraan Per Jam</div>
+        <div class="hours">
+          <div class="hour"><div class="h-time">Sekarang</div><svg class="ic"><use href="#i-suncloud"/></svg><div class="h-temp" data-c="28">28&deg;</div></div>
+          <div class="hour"><div class="h-time">12 PM</div><svg class="ic"><use href="#i-suncloud"/></svg><div class="h-temp" data-c="27">27&deg;</div></div>
+          <div class="hour"><div class="h-time">1 PM</div><svg class="ic"><use href="#i-rain"/></svg><div class="h-temp" data-c="26">26&deg;</div></div>
+          <div class="hour"><div class="h-time">2 PM</div><svg class="ic"><use href="#i-suncloud"/></svg><div class="h-temp" data-c="28">28&deg;</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="panel-title"><svg class="ic"><use href="#i-cal"/></svg> Prakiraan 7 Hari</div>
+        <div class="days">
+          <div class="day"><div class="d-name">Senin</div><svg class="d-ic"><use href="#i-suncloud"/></svg><div class="d-lo" data-c="24">24&deg;</div><div class="d-range"><i style="left:18%;right:14%"></i></div><div class="d-hi" data-c="31">31&deg;</div></div>
+          <div class="day"><div class="d-name">Selasa</div><svg class="d-ic"><use href="#i-rain"/></svg><div class="d-lo" data-c="23">23&deg;</div><div class="d-range"><i style="left:14%;right:32%"></i></div><div class="d-hi" data-c="28">28&deg;</div></div>
+          <div class="day"><div class="d-name">Rabu</div><svg class="d-ic"><use href="#i-sun"/></svg><div class="d-lo" data-c="25">25&deg;</div><div class="d-range"><i style="left:24%;right:10%"></i></div><div class="d-hi" data-c="32">32&deg;</div></div>
+          <div class="day"><div class="d-name">Kamis</div><svg class="d-ic"><use href="#i-sun"/></svg><div class="d-lo" data-c="26">26&deg;</div><div class="d-range"><i style="left:28%;right:2%"></i></div><div class="d-hi" data-c="34">34&deg;</div></div>
+        </div>
+        <button class="btn-more">Lihat Selengkapnya</button>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-drop"/></svg> Kelembapan</div><div class="big">74%</div><div class="sub">Titik embun saat ini <span data-c="21">21&deg;</span></div></div>
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-wind"/></svg> Angin</div><div class="big">12 km/j</div><div class="sub">Arah Tenggara</div></div>
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-sun"/></svg> Indeks UV</div><div class="big">4</div><div class="sub">Sedang</div><div class="uv-bar"></div></div>
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-thermo"/></svg> Terasa Seperti</div><div class="big" data-c="30">30&deg;</div><div class="sub">Sedikit lebih hangat</div></div>
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-gauge"/></svg> Tekanan</div><div class="big">1012 hPa</div><div class="sub">Stabil</div></div>
+        <div class="metric"><div class="lbl"><svg class="ic"><use href="#i-sunrise"/></svg> Matahari</div><div class="sun-row"><span>Terbit</span><b>05:54</b></div><div class="sun-row"><span>Terbenam</span><b>18:12</b></div></div>
+      </div>
+      <div class="aqi-pill light"><div class="aqi-left"><span class="dot"></span> Kualitas Udara: Baik (32)</div><svg class="chev"><use href="#i-chev"/></svg></div>
+    </section>
+
+    <!-- CARI -->
+    <section class="screen s-search">
+      <div class="appbar"><div class="brand"><svg class="ic"><use href="#i-cloud"/></svg> Mendung</div><button class="ic-btn"><svg class="ic"><use href="#i-bell"/></svg></button></div>
+      <div class="search-field"><svg class="ic"><use href="#i-search"/></svg><input id="cityInput" type="text" placeholder="Cari kota..." autocomplete="off"></div>
+
+      <div id="resultsWrap" style="display:none">
+        <div class="sec-label">Hasil Pencarian</div>
+        <div id="resultsList"></div>
+      </div>
+
+      <div id="recentWrap">
+        <div class="sec-label">Pencarian Terakhir</div>
+        <div class="recent-big" data-city="Bandung" data-cond="Hujan Ringan" data-c="24">
+          <div class="rb-info"><div class="rb-city">Bandung</div><div class="rb-cond">Hujan Ringan</div></div>
+          <div class="rb-temp" data-c="24">24&deg;</div>
+        </div>
+        <div class="recent-row">
+          <div class="recent-card" data-city="Surabaya" data-cond="Cerah Berawan" data-c="32">
+            <div class="rc-top"><svg class="ic"><use href="#i-sun"/></svg><div class="rc-temp" data-c="32">32&deg;</div></div>
+            <div class="rc-city">Surabaya</div><div class="rc-cond">Cerah Berawan</div>
+          </div>
+          <div class="recent-card" data-city="Bali" data-cond="Berawan" data-c="29">
+            <div class="rc-top"><svg class="ic"><use href="#i-cloud"/></svg><div class="rc-temp" data-c="29">29&deg;</div></div>
+            <div class="rc-city">Bali</div><div class="rc-cond">Berawan</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFIL -->
+    <section class="screen s-profile">
+      <div class="appbar"><div class="brand"><svg class="ic"><use href="#i-cloud"/></svg> Mendung</div><button class="ic-btn"><svg class="ic"><use href="#i-bell"/></svg></button></div>
+      <div class="prof-head"><div class="avatar"></div><div class="name" id="profName">Nazry Khoiry</div><div class="sub" id="profSub">Jakarta, Indonesia</div></div>
+
+      <div class="group-label">Preferensi Aplikasi</div>
+      <div class="group">
+        <div class="row">
+          <div class="r-ic"><svg class="ic"><use href="#i-thermo"/></svg></div>
+          <div class="r-txt"><div class="r-title">Satuan Suhu</div><div class="r-sub">Celsius (C) / Fahrenheit (F)</div></div>
+          <div class="seg" id="unitSeg"><span class="on" data-unit="C">C</span><span data-unit="F">F</span></div>
+        </div>
+        <div class="row tap" id="rowLocation">
+          <div class="r-ic"><svg class="ic"><use href="#i-pin"/></svg></div>
+          <div class="r-txt"><div class="r-title">Lokasi Default</div><div class="r-sub" id="locVal">Ciputat Timur</div></div>
+          <svg class="chev"><use href="#i-chev"/></svg>
+        </div>
+        <div class="row">
+          <div class="r-ic"><svg class="ic"><use href="#i-moon"/></svg></div>
+          <div class="r-txt"><div class="r-title">Mode Gelap</div><div class="r-sub">Sesuaikan tampilan layar</div></div>
+          <div class="toggle" id="darkToggle"></div>
+        </div>
+        <div class="row tap" id="rowNotif">
+          <div class="r-ic"><svg class="ic"><use href="#i-bell"/></svg></div>
+          <div class="r-txt"><div class="r-title">Kelola Notifikasi</div><div class="r-sub">Peringatan cuaca ekstrem</div></div>
+          <svg class="chev"><use href="#i-chev"/></svg>
+        </div>
+      </div>
+
+      <div class="group-label">Akun &amp; Keamanan</div>
+      <div class="group">
+        <div class="row tap" id="rowEditProfile"><div class="r-ic"><svg class="ic"><use href="#i-edit"/></svg></div><div class="r-txt"><div class="r-title">Ubah Profil</div></div></div>
+        <div class="row tap" id="rowPassword"><div class="r-ic"><svg class="ic"><use href="#i-lock"/></svg></div><div class="r-txt"><div class="r-title">Ganti Kata Sandi</div></div></div>
+        <div class="row tap danger" id="rowLogout"><div class="r-ic"><svg class="ic"><use href="#i-out"/></svg></div><div class="r-txt"><div class="r-title">Keluar</div></div></div>
+      </div>
+
+      <div class="prof-foot">Mendung v2.4.0 (Build 20240501)<br>Dibuat dengan penuh ketelitian meteorologis</div>
+    </section>
+
+  </div>
+
+  <nav class="tabbar">
+    <label for="t-home"><svg class="ic"><use href="#i-home"/></svg><span>Beranda</span></label>
+    <label for="t-forecast"><svg class="ic"><use href="#i-chart"/></svg><span>Prakiraan</span></label>
+    <label for="t-search"><svg class="ic"><use href="#i-search"/></svg><span>Cari</span></label>
+    <label for="t-profile"><svg class="ic"><use href="#i-user"/></svg><span>Profil</span></label>
+  </nav>
+
+  <div class="sheet-overlay" id="sheetOverlay">
+    <div class="sheet">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head"><div class="sheet-title" id="sheetTitle"></div><button class="sheet-close" id="sheetClose">&#10005;</button></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var unit = "C"; // C | F
+
+  // --- konversi suhu ---
+  function fmt(c){ return (unit === "C" ? Math.round(c) : Math.round(c*9/5+32)) + "\u00B0"; }
+  function renderTemps(){
+    document.querySelectorAll(".temp[data-c], .h-temp[data-c], .d-lo[data-c], .d-hi[data-c], .hilo span[data-c], .sub span[data-c], .metric .big[data-c], .rb-temp[data-c], .rc-temp[data-c], .r-temp[data-c]").forEach(function(el){
+      el.textContent = fmt(parseFloat(el.dataset.c));
+    });
+  }
+
+  // --- ganti satuan suhu (C / F) ---
+  var seg = document.getElementById("unitSeg");
+  seg.addEventListener("click", function(e){
+    var t = e.target.closest("span[data-unit]");
+    if(!t) return;
+    unit = t.dataset.unit;
+    seg.querySelectorAll("span").forEach(function(s){ s.classList.toggle("on", s === t); });
+    renderTemps();
+  });
+
+  // --- mode gelap ---
+  var phone = document.getElementById("phone");
+  var darkToggle = document.getElementById("darkToggle");
+  darkToggle.addEventListener("click", function(){
+    darkToggle.classList.toggle("on");
+    phone.classList.toggle("dark");
+  });
+
+  // --- data kota untuk pencarian ---
+  var cities = [
+    {name:"Jakarta", region:"DKI Jakarta, Indonesia", c:31, cond:"Berawan"},
+    {name:"Jakabaring", region:"Palembang, Indonesia", c:33, cond:"Cerah"},
+    {name:"Bandung", region:"Jawa Barat, Indonesia", c:24, cond:"Hujan Ringan"},
+    {name:"Surabaya", region:"Jawa Timur, Indonesia", c:32, cond:"Cerah Berawan"},
+    {name:"Bali", region:"Denpasar, Indonesia", c:29, cond:"Berawan"},
+    {name:"Medan", region:"Sumatera Utara, Indonesia", c:30, cond:"Hujan"},
+    {name:"Semarang", region:"Jawa Tengah, Indonesia", c:33, cond:"Cerah"},
+    {name:"Yogyakarta", region:"DI Yogyakarta, Indonesia", c:28, cond:"Berawan"},
+    {name:"Makassar", region:"Sulawesi Selatan, Indonesia", c:31, cond:"Cerah Berawan"},
+    {name:"Bogor", region:"Jawa Barat, Indonesia", c:25, cond:"Hujan Ringan"},
+    {name:"Tangerang", region:"Banten, Indonesia", c:32, cond:"Berawan"},
+    {name:"Depok", region:"Jawa Barat, Indonesia", c:30, cond:"Cerah Berawan"},
+    {name:"Padang", region:"Sumatera Barat, Indonesia", c:29, cond:"Hujan"},
+    {name:"Manado", region:"Sulawesi Utara, Indonesia", c:30, cond:"Berawan"}
+  ];
+
+  var input       = document.getElementById("cityInput");
+  var resultsWrap = document.getElementById("resultsWrap");
+  var resultsList = document.getElementById("resultsList");
+  var recentWrap  = document.getElementById("recentWrap");
+
+  function buildResult(city){
+    var el = document.createElement("div");
+    el.className = "result";
+    el.innerHTML =
+      '<svg class="ic"><use href="#i-pin"/></svg>' +
+      '<div class="r-main"><div class="r-name"></div><div class="r-sub"></div></div>' +
+      '<div><div class="r-temp" data-c="'+city.c+'"></div><div class="r-cond"></div></div>';
+    el.querySelector(".r-name").textContent = city.name;
+    el.querySelector(".r-sub").textContent  = city.region;
+    el.querySelector(".r-temp").textContent = fmt(city.c);
+    el.querySelector(".r-cond").textContent = city.cond;
+    el.addEventListener("click", function(){ openCity(city.name, city.cond, city.c); });
+    return el;
+  }
+
+  input.addEventListener("input", function(){
+    var q = input.value.trim().toLowerCase();
+    if(q === ""){
+      resultsWrap.style.display = "none";
+      recentWrap.style.display = "block";
+      return;
+    }
+    recentWrap.style.display = "none";
+    resultsWrap.style.display = "block";
+    resultsList.innerHTML = "";
+    var hits = cities.filter(function(ct){ return ct.name.toLowerCase().indexOf(q) === 0 || ct.name.toLowerCase().indexOf(q) > -1; });
+    if(hits.length === 0){
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = 'Kota "' + input.value.trim() + '" tidak ditemukan.';
+      resultsList.appendChild(empty);
+      return;
+    }
+    hits.forEach(function(ct){ resultsList.appendChild(buildResult(ct)); });
+  });
+
+  // --- klik kota -> update Beranda lalu pindah ke tab Beranda ---
+  function openCity(name, cond, c){
+    document.getElementById("homeCity").textContent = name + ", Indonesia";
+    document.getElementById("homeCond").textContent = cond;
+    var heroTemp = document.querySelector(".s-home .temp");
+    heroTemp.dataset.c = c;
+    heroTemp.textContent = fmt(c);
+    document.getElementById("t-home").checked = true;
+    input.value = "";
+    resultsWrap.style.display = "none";
+    recentWrap.style.display = "block";
+    document.querySelector(".s-home").scrollTop = 0;
+  }
+
+  // kartu "Pencarian Terakhir" juga bisa diklik
+  document.querySelectorAll(".recent-big, .recent-card").forEach(function(card){
+    card.addEventListener("click", function(){
+      openCity(card.dataset.city, card.dataset.cond, parseFloat(card.dataset.c));
+    });
+  });
+  // ======================= BOTTOM SHEET =======================
+  var overlay    = document.getElementById("sheetOverlay");
+  var sheetTitle = document.getElementById("sheetTitle");
+  var sheetBody  = document.getElementById("sheetBody");
+
+  function openSheet(title, html){
+    sheetTitle.textContent = title;
+    sheetBody.innerHTML = html;
+    overlay.classList.add("open");
+  }
+  function closeSheet(){ overlay.classList.remove("open"); }
+
+  document.getElementById("sheetClose").addEventListener("click", closeSheet);
+  overlay.addEventListener("click", function(e){ if(e.target === overlay) closeSheet(); });
+
+  // satu listener delegasi untuk seluruh interaksi di dalam sheet
+  sheetBody.addEventListener("click", function(e){
+    // pilih lokasi default
+    var loc = e.target.closest("[data-loc]");
+    if(loc){ document.getElementById("locVal").textContent = loc.dataset.loc; closeSheet(); return; }
+    // toggle notifikasi
+    var nt = e.target.closest("[data-notif]");
+    if(nt){ nt.classList.toggle("on"); return; }
+    // simpan profil
+    if(e.target.closest("#saveProfile")){
+      var nm = (document.getElementById("inName").value || "").trim() || "Pengguna";
+      var lc = (document.getElementById("inLoc").value || "").trim() || "Indonesia";
+      document.getElementById("profName").textContent = nm;
+      document.getElementById("profSub").textContent = lc;
+      closeSheet(); return;
+    }
+    // perbarui kata sandi (demo, tidak dikirim ke mana pun)
+    if(e.target.closest("#savePw")){
+      var n = document.getElementById("pwNew").value, c = document.getElementById("pwConf").value;
+      var msg = document.getElementById("pwMsg");
+      if(n.length < 8){ msg.textContent = "Kata sandi baru minimal 8 karakter."; msg.className = "field-msg err"; return; }
+      if(n !== c){ msg.textContent = "Konfirmasi kata sandi tidak cocok."; msg.className = "field-msg err"; return; }
+      msg.textContent = "Kata sandi berhasil diperbarui."; msg.className = "field-msg ok";
+      setTimeout(closeSheet, 900); return;
+    }
+    // tombol bertanda data-close (mis. Batal / konfirmasi keluar)
+    if(e.target.closest("[data-close]")) closeSheet();
+  });
+
+  // --- Lokasi Default ---
+  var locations = ["Ciputat Timur","Pondok Aren","Serpong","Jakarta Pusat","Bogor","Bandung","Tangerang Selatan"];
+  document.getElementById("rowLocation").addEventListener("click", function(){
+    var cur = document.getElementById("locVal").textContent;
+    var html = '<div class="opt-list">' + locations.map(function(l){
+      return '<button class="opt" data-loc="'+l+'">'+l+'<span class="opt-check'+(l===cur?" on":"")+'"></span></button>';
+    }).join("") + '</div>';
+    openSheet("Lokasi Default", html);
+  });
+
+  // --- Kelola Notifikasi ---
+  var notifs = [["Peringatan cuaca ekstrem",true],["Prakiraan hujan",true],["Update pagi hari",false],["Indeks UV tinggi",false],["Kualitas udara buruk",true]];
+  document.getElementById("rowNotif").addEventListener("click", function(){
+    var html = '<div class="opt-list">' + notifs.map(function(n,i){
+      return '<div class="opt static"><span>'+n[0]+'</span><span class="toggle mini'+(n[1]?" on":"")+'" data-notif="'+i+'"></span></div>';
+    }).join("") + '</div>';
+    openSheet("Kelola Notifikasi", html);
+  });
+
+  // --- Ubah Profil ---
+  document.getElementById("rowEditProfile").addEventListener("click", function(){
+    var name = document.getElementById("profName").textContent;
+    var loc  = document.getElementById("profSub").textContent;
+    var html =
+      '<label class="field"><span>Nama</span><input id="inName" type="text" value="'+name+'"></label>' +
+      '<label class="field"><span>Lokasi</span><input id="inLoc" type="text" value="'+loc+'"></label>' +
+      '<button class="btn-primary" id="saveProfile">Simpan Perubahan</button>';
+    openSheet("Ubah Profil", html);
+  });
+
+  // --- Ganti Kata Sandi ---
+  document.getElementById("rowPassword").addEventListener("click", function(){
+    var html =
+      '<label class="field"><span>Kata sandi lama</span><input type="password" placeholder="Masukkan kata sandi lama"></label>' +
+      '<label class="field"><span>Kata sandi baru</span><input id="pwNew" type="password" placeholder="Minimal 8 karakter"></label>' +
+      '<label class="field"><span>Konfirmasi kata sandi</span><input id="pwConf" type="password" placeholder="Ulangi kata sandi baru"></label>' +
+      '<div class="field-msg" id="pwMsg"></div>' +
+      '<button class="btn-primary" id="savePw">Perbarui Kata Sandi</button>';
+    openSheet("Ganti Kata Sandi", html);
+  });
+
+  // --- Keluar ---
+  document.getElementById("rowLogout").addEventListener("click", function(){
+    var html =
+      '<p class="sheet-msg">Kamu yakin ingin keluar dari akun ini?</p>' +
+      '<button class="btn-danger" data-close>Keluar</button>' +
+      '<button class="btn-ghost" data-close>Batal</button>';
+    openSheet("Keluar", html);
+  });
+})();
+</script>
+</body>
+</html>
